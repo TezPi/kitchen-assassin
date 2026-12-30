@@ -1,16 +1,17 @@
 import { RoundedBox } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useRef, type MutableRefObject } from 'react';
+import { useMemo, useRef, type MutableRefObject } from 'react';
 import type { Group } from 'three';
 import { TURNTABLE_PAD_RADIUS } from '../game/engine';
 import { KITCHEN_PALETTE } from '../game/kitchenGrid';
 import type { GameSimulationState, RawIngredient, StationState } from '../game/types';
 import { ItemVisual } from './FoodModels';
+import { getProceduralTextures, scrollAnimatedTexture } from './proceduralTextures';
 
 function ProgressBar3D({
   progress,
   color,
-  y = 1.48,
+  y = 1.54,
 }: {
   progress: number;
   color: string;
@@ -18,28 +19,35 @@ function ProgressBar3D({
 }) {
   const clamped = Math.max(0.02, Math.min(1, progress));
   return (
-    <group position={[0, y, 0]} rotation={[-0.45, 0, 0]}>
-      <mesh>
-        <boxGeometry args={[0.78, 0.13, 0.05]} />
-        <meshStandardMaterial color="#1b2234" roughness={0.6} />
-      </mesh>
-      <mesh position={[-(0.72 * (1 - clamped)) / 2, 0, 0.03]}>
-        <boxGeometry args={[0.72 * clamped, 0.085, 0.03]} />
+    <group position={[0, y, 0]} rotation={[-0.48, 0, 0]}>
+      <RoundedBox args={[0.84, 0.16, 0.06]} radius={0.03} smoothness={2}>
+        <meshStandardMaterial color="#162138" roughness={0.45} />
+      </RoundedBox>
+      <mesh position={[-(0.74 * (1 - clamped)) / 2, 0, 0.034]}>
+        <boxGeometry args={[0.74 * clamped, 0.095, 0.022]} />
         <meshStandardMaterial
           color={color}
           emissive={color}
-          emissiveIntensity={0.35}
-          roughness={0.3}
+          emissiveIntensity={0.45}
+          roughness={0.25}
         />
       </mesh>
     </group>
   );
 }
 
-function BinPreview({ ingredient }: { ingredient: RawIngredient }) {
+function ProduceBinMound({ ingredient }: { ingredient: RawIngredient }) {
   return (
-    <group position={[0, 0.86, 0]}>
-      <ItemVisual item={{ kind: 'ingredient', ingredient }} scale={0.95} />
+    <group position={[0, 0.84, 0]}>
+      <group position={[-0.17, 0.02, -0.08]} rotation={[0, 0.3, 0]}>
+        <ItemVisual item={{ kind: 'ingredient', ingredient }} scale={0.76} />
+      </group>
+      <group position={[0.16, 0.02, -0.06]} rotation={[0, -0.5, 0]}>
+        <ItemVisual item={{ kind: 'ingredient', ingredient }} scale={0.76} />
+      </group>
+      <group position={[0, 0.06, 0.11]} rotation={[0, 0.15, 0]}>
+        <ItemVisual item={{ kind: 'ingredient', ingredient }} scale={0.82} />
+      </group>
     </group>
   );
 }
@@ -50,42 +58,43 @@ function StoveFlames({ intensity }: { intensity: number }) {
   useFrame((state) => {
     if (!flameRef.current) return;
     const t = state.clock.elapsedTime;
-    const pulse = 0.85 + Math.sin(t * 16) * 0.18;
+    const pulse = 0.86 + Math.sin(t * 16) * 0.16;
     flameRef.current.scale.set(
       intensity * pulse,
-      intensity * (0.9 + Math.cos(t * 19) * 0.22),
+      intensity * (0.92 + Math.cos(t * 19) * 0.2),
       intensity * pulse,
     );
-    flameRef.current.rotation.y = t * 3.2;
+    flameRef.current.rotation.y = t * 3.4;
   });
 
   return (
     <group ref={flameRef} position={[0, 1.0, 0]}>
-      <mesh position={[0, 0.22, 0]}>
-        <coneGeometry args={[0.25, 0.52, 7]} />
+      <pointLight intensity={1.8 * intensity} distance={4} color="#ff7b00" position={[0, 0.3, 0]} />
+      <mesh position={[0, 0.24, 0]}>
+        <coneGeometry args={[0.26, 0.56, 8]} />
         <meshStandardMaterial
           color="#ff6b00"
-          emissive="#ff5400"
-          emissiveIntensity={1.2}
-          roughness={0.3}
+          emissive="#ff4800"
+          emissiveIntensity={1.35}
+          roughness={0.28}
         />
       </mesh>
-      <mesh position={[0.1, 0.16, 0.06]} rotation={[0.2, 0.4, -0.25]}>
-        <coneGeometry args={[0.14, 0.36, 6]} />
+      <mesh position={[0.11, 0.18, 0.07]} rotation={[0.22, 0.4, -0.25]}>
+        <coneGeometry args={[0.15, 0.38, 7]} />
         <meshStandardMaterial
           color="#ffd166"
           emissive="#ffbe0b"
-          emissiveIntensity={1.1}
-          roughness={0.3}
+          emissiveIntensity={1.2}
+          roughness={0.28}
         />
       </mesh>
-      <mesh position={[-0.1, 0.18, -0.05]} rotation={[-0.2, -0.3, 0.22]}>
-        <coneGeometry args={[0.13, 0.34, 6]} />
+      <mesh position={[-0.1, 0.2, -0.06]} rotation={[-0.2, -0.35, 0.24]}>
+        <coneGeometry args={[0.14, 0.36, 7]} />
         <meshStandardMaterial
           color="#ff9f1c"
           emissive="#ff7b00"
-          emissiveIntensity={1.1}
-          roughness={0.3}
+          emissiveIntensity={1.2}
+          roughness={0.28}
         />
       </mesh>
     </group>
@@ -94,54 +103,81 @@ function StoveFlames({ intensity }: { intensity: number }) {
 
 function StationCabinetBase({
   highlighted,
-  woodCrate = false,
+  binIngredient,
 }: {
   highlighted: boolean;
-  woodCrate?: boolean;
+  binIngredient?: RawIngredient;
 }) {
+  const textures = useMemo(() => getProceduralTextures(), []);
+
+  if (binIngredient) {
+    return (
+      <group position={[0, 0.42, 0]}>
+        {/* Wooden slatted produce crate */}
+        <RoundedBox castShadow receiveShadow args={[0.94, 0.78, 0.94]} radius={0.05} smoothness={2}>
+          <meshStandardMaterial
+            map={textures.woodCrateSide}
+            emissive={highlighted ? '#fde047' : '#000000'}
+            emissiveIntensity={highlighted ? 0.2 : 0}
+            roughness={0.68}
+          />
+        </RoundedBox>
+        {/* Bold camera-facing ingredient pictogram plaque */}
+        <mesh position={[0, 0.02, 0.476]}>
+          <planeGeometry args={[0.76, 0.68]} />
+          <meshStandardMaterial map={textures.binIcons[binIngredient]} roughness={0.5} />
+        </mesh>
+        {/* Recessed wooden crate collar rim */}
+        <mesh position={[0, 0.41, 0]}>
+          <boxGeometry args={[0.95, 0.08, 0.95]} />
+          <meshStandardMaterial color="#8f541f" roughness={0.72} />
+        </mesh>
+        <mesh position={[0, 0.43, 0]}>
+          <boxGeometry args={[0.78, 0.05, 0.78]} />
+          <meshStandardMaterial color="#593212" roughness={0.85} />
+        </mesh>
+      </group>
+    );
+  }
+
   return (
     <group position={[0, 0.42, 0]}>
-      <RoundedBox
-        castShadow
-        receiveShadow
-        args={[0.94, 0.74, 0.94]}
-        radius={0.07}
-        smoothness={3}
-      >
+      {/* Turquoise teal Shaker cabinet body */}
+      <RoundedBox castShadow receiveShadow args={[0.94, 0.74, 0.94]} radius={0.055} smoothness={1}>
         <meshStandardMaterial
-          color={woodCrate ? '#c68b4b' : KITCHEN_PALETTE.tealCabinet}
+          map={textures.tealCabinetFront}
           emissive={highlighted ? '#38bdf8' : '#000000'}
-          emissiveIntensity={highlighted ? 0.25 : 0}
-          roughness={woodCrate ? 0.68 : 0.42}
+          emissiveIntensity={highlighted ? 0.26 : 0}
+          roughness={0.34}
+          metalness={0.08}
         />
       </RoundedBox>
       {/* Brass sunrise emblem cabinet pull on camera-facing front */}
-      <mesh position={[0, 0.08, 0.48]}>
-        <cylinderGeometry args={[0.075, 0.075, 0.03, 14]} />
+      <mesh position={[0, 0.14, 0.478]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.095, 0.095, 0.03, 14]} />
         <meshStandardMaterial
-          color={KITCHEN_PALETTE.brassSunrise}
-          metalness={0.7}
-          roughness={0.26}
+          map={textures.brassSunrise}
+          metalness={0.68}
+          roughness={0.24}
         />
       </mesh>
-      {/* Creamy ivory rounded worktop (omitted for wooden crates) */}
-      {!woodCrate && (
-        <RoundedBox
-          castShadow
-          receiveShadow
-          position={[0, 0.4, 0]}
-          args={[0.98, 0.11, 0.98]}
-          radius={0.035}
-          smoothness={3}
-        >
-          <meshStandardMaterial
-            color={highlighted ? '#fffef4' : KITCHEN_PALETTE.ivoryCounter}
-            emissive={highlighted ? '#fde047' : '#000000'}
-            emissiveIntensity={highlighted ? 0.18 : 0}
-            roughness={0.34}
-          />
-        </RoundedBox>
-      )}
+      {/* Thick rounded creamy ivory marble countertop */}
+      <RoundedBox
+        castShadow
+        receiveShadow
+        position={[0, 0.405, 0]}
+        args={[0.985, 0.115, 0.985]}
+        radius={0.035}
+        smoothness={1}
+      >
+        <meshStandardMaterial
+          map={textures.ivoryMarble}
+          emissive={highlighted ? '#fde047' : '#000000'}
+          emissiveIntensity={highlighted ? 0.22 : 0}
+          roughness={0.24}
+          metalness={0.05}
+        />
+      </RoundedBox>
     </group>
   );
 }
@@ -151,24 +187,70 @@ function AnimatedCleaver({ active }: { active: boolean }) {
   useFrame((state) => {
     if (!knifeRef.current) return;
     if (active) {
-      knifeRef.current.rotation.z = -0.25 + Math.abs(Math.sin(state.clock.elapsedTime * 22)) * 0.7;
-      knifeRef.current.position.y = 0.96 + Math.abs(Math.sin(state.clock.elapsedTime * 22)) * 0.12;
+      const wave = Math.abs(Math.sin(state.clock.elapsedTime * 24));
+      knifeRef.current.rotation.z = -0.22 + wave * 0.72;
+      knifeRef.current.position.y = 0.97 + wave * 0.14;
     } else {
       knifeRef.current.rotation.z = 0;
-      knifeRef.current.position.y = 0.93;
+      knifeRef.current.position.y = 0.945;
     }
   });
 
   return (
-    <group ref={knifeRef} position={[0.24, 0.93, 0.06]} rotation={[0, -0.5, 0]}>
-      <mesh castShadow position={[0, 0.05, 0]}>
-        <boxGeometry args={[0.24, 0.12, 0.022]} />
-        <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+    <group ref={knifeRef} position={[0.22, 0.945, 0.07]} rotation={[0, -0.52, 0]}>
+      {/* Broad gleaming steel cleaver blade */}
+      <mesh castShadow position={[0, 0.06, 0]}>
+        <boxGeometry args={[0.26, 0.135, 0.02]} />
+        <meshStandardMaterial color="#f1f5f9" metalness={0.86} roughness={0.16} />
       </mesh>
-      <mesh castShadow position={[0.17, 0.06, 0]}>
-        <cylinderGeometry args={[0.028, 0.032, 0.13, 10]} />
-        <meshStandardMaterial color="#6b3f24" roughness={0.7} />
+      {/* Blade spine highlight */}
+      <mesh position={[0, 0.125, 0]}>
+        <boxGeometry args={[0.26, 0.015, 0.024]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.78} roughness={0.25} />
       </mesh>
+      {/* Sculpted hardwood handle with brass rivets */}
+      <mesh castShadow position={[0.19, 0.07, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <capsuleGeometry args={[0.026, 0.11, 6, 10]} />
+        <meshStandardMaterial color="#6e3c1f" roughness={0.62} />
+      </mesh>
+      {[-0.02, 0.03].map((x, idx) => (
+        <mesh key={idx} position={[0.19 + x, 0.07, 0.027]}>
+          <sphereGeometry args={[0.008, 8, 8]} />
+          <meshStandardMaterial color="#e0b248" metalness={0.8} roughness={0.2} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function ConveyorDeck() {
+  const textures = useMemo(() => getProceduralTextures(), []);
+
+  useFrame((_, delta) => {
+    scrollAnimatedTexture('conveyorBelt', -delta * 0.48);
+  });
+
+  return (
+    <group position={[0, 0.9, 0]}>
+      {/* Scrolling ribbed graphite rubber belt */}
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[0.92, 0.095, 0.84]} />
+        <meshStandardMaterial map={textures.conveyorBelt} roughness={0.55} />
+      </mesh>
+      {/* Polished silver belt rollers at both ends */}
+      {[-0.45, 0.45].map((x, idx) => (
+        <mesh key={idx} position={[x, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.052, 0.052, 0.84, 14]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.82} roughness={0.18} />
+        </mesh>
+      ))}
+      {/* Crisp yellow-and-black hazard striped side rails */}
+      {[-0.425, 0.425].map((z, idx) => (
+        <mesh key={idx} castShadow position={[0, 0.06, z]}>
+          <boxGeometry args={[0.94, 0.085, 0.08]} />
+          <meshStandardMaterial map={textures.hazardStripes} roughness={0.42} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -180,137 +262,158 @@ export function StationMesh({
   station: StationState;
   highlighted: boolean;
 }) {
-  const isWoodBin = station.type === 'bin';
+  const textures = useMemo(() => getProceduralTextures(), []);
 
   return (
     <group position={[station.worldX, 0, station.worldZ]}>
-      <StationCabinetBase highlighted={highlighted} woodCrate={isWoodBin} />
+      <StationCabinetBase
+        highlighted={highlighted}
+        binIngredient={station.type === 'bin' ? station.binIngredient : undefined}
+      />
 
-      {/* Bin top wood lip + floating produce preview */}
-      {station.type === 'bin' && station.binIngredient && (
-        <>
-          <mesh position={[0, 0.81, 0]}>
-            <boxGeometry args={[0.92, 0.08, 0.92]} />
-            <meshStandardMaterial color="#a66c31" roughness={0.72} />
-          </mesh>
-          <BinPreview ingredient={station.binIngredient} />
-        </>
+      {/* Target highlight glowing rim on worktop when chef faces this station */}
+      {highlighted && (
+        <mesh position={[0, 0.895, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.42, 0.48, 4]} />
+          <meshBasicMaterial color="#fde047" transparent opacity={0.8} />
+        </mesh>
       )}
 
-      {/* Cutting board + cleaver */}
+      {/* Produce mound inside open wooden bin */}
+      {station.type === 'bin' && station.binIngredient && (
+        <ProduceBinMound ingredient={station.binIngredient} />
+      )}
+
+      {/* End-grain chopping block with recessed juice groove + cleaver */}
       {station.type === 'cutting_board' && (
         <>
           <RoundedBox
             castShadow
             receiveShadow
-            position={[-0.04, 0.9, 0]}
-            args={[0.68, 0.065, 0.58]}
-            radius={0.02}
+            position={[-0.04, 0.915, 0]}
+            args={[0.72, 0.072, 0.62]}
+            radius={0.022}
             smoothness={2}
           >
-            <meshStandardMaterial color="#d49d62" roughness={0.62} />
+            <meshStandardMaterial map={textures.butcherBlock} roughness={0.58} />
           </RoundedBox>
           <AnimatedCleaver active={station.isActiveWork} />
         </>
       )}
 
-      {/* Retro gas stove with glowing burner & frying pan */}
+      {/* Retro teal enamel gas stove with cast-iron spider grate & frying pan */}
       {station.type === 'stove' && (
-        <group position={[0, 0.88, 0]}>
-          <mesh position={[0, 0.02, 0]}>
-            <boxGeometry args={[0.78, 0.04, 0.78]} />
-            <meshStandardMaterial color="#273142" roughness={0.5} />
-          </mesh>
-          {/* Glowing burner coil */}
-          <mesh position={[0, 0.045, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.22, 0.032, 8, 20]} />
+        <group position={[0, 0.89, 0]}>
+          {/* Dark cast-iron stove deck */}
+          <RoundedBox args={[0.82, 0.045, 0.82]} radius={0.015} smoothness={2} position={[0, 0.02, 0]}>
+            <meshStandardMaterial color="#1f2937" metalness={0.35} roughness={0.48} />
+          </RoundedBox>
+          {/* Glowing spiral burner coil */}
+          <mesh position={[0, 0.048, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.21, 0.03, 10, 24]} />
             <meshStandardMaterial
               color={station.item ? '#ff5722' : '#475569'}
               emissive={station.item ? '#ff3d00' : '#000000'}
-              emissiveIntensity={station.item ? 0.95 : 0}
-              roughness={0.35}
+              emissiveIntensity={station.item ? 1.15 : 0}
+              roughness={0.32}
             />
           </mesh>
-          {/* Satin steel frying pan */}
-          <mesh castShadow position={[0, 0.09, 0]}>
-            <cylinderGeometry args={[0.31, 0.27, 0.09, 22]} />
-            <meshStandardMaterial color="#475569" metalness={0.65} roughness={0.32} />
+          {/* Chunky crossed cast-iron spider grate */}
+          {[0, Math.PI / 2].map((rot, idx) => (
+            <mesh key={idx} position={[0, 0.062, 0]} rotation={[0, rot, 0]}>
+              <boxGeometry args={[0.68, 0.022, 0.045]} />
+              <meshStandardMaterial color="#111827" metalness={0.45} roughness={0.55} />
+            </mesh>
+          ))}
+          {/* Front retro temperature control dials */}
+          {[-0.22, 0.22].map((x, idx) => (
+            <mesh key={idx} position={[x, -0.09, 0.48]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.048, 0.052, 0.04, 14]} />
+              <meshStandardMaterial color="#1f2937" roughness={0.38} />
+            </mesh>
+          ))}
+          {/* Heavy satin steel frying pan with copper trim rim */}
+          <mesh castShadow position={[0, 0.11, 0]}>
+            <cylinderGeometry args={[0.32, 0.275, 0.095, 24]} />
+            <meshStandardMaterial color="#374151" metalness={0.68} roughness={0.28} />
           </mesh>
-          <mesh castShadow position={[0.39, 0.11, 0.1]} rotation={[0, -0.25, 0.15]}>
-            <boxGeometry args={[0.3, 0.04, 0.065]} />
-            <meshStandardMaterial color="#1f2937" roughness={0.55} />
+          <mesh position={[0, 0.068, 0]}>
+            <cylinderGeometry args={[0.28, 0.28, 0.02, 24]} />
+            <meshStandardMaterial color="#c97a40" metalness={0.75} roughness={0.26} />
+          </mesh>
+          <mesh castShadow position={[0.4, 0.13, 0.1]} rotation={[0, -0.25, 0.16]}>
+            <capsuleGeometry args={[0.032, 0.26, 6, 10]} />
+            <meshStandardMaterial color="#111827" roughness={0.5} />
           </mesh>
         </group>
       )}
 
-      {/* Deep stainless steel sink */}
+      {/* Deep satin stainless steel sink with ribbed drain ledge & hot/cold taps */}
       {station.type === 'sink' && (
-        <group position={[0, 0.88, 0]}>
-          <mesh position={[0, 0.01, 0]}>
-            <boxGeometry args={[0.72, 0.06, 0.68]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.72} roughness={0.28} />
-          </mesh>
-          <mesh position={[0, 0.045, 0]}>
-            <boxGeometry args={[0.58, 0.015, 0.54]} />
+        <group position={[0, 0.89, 0]}>
+          <RoundedBox args={[0.78, 0.065, 0.72]} radius={0.02} smoothness={2} position={[0, 0.012, 0]}>
+            <meshStandardMaterial color="#cbd5e1" metalness={0.78} roughness={0.22} />
+          </RoundedBox>
+          {/* Glossy aqua dishwater surface */}
+          <mesh position={[-0.08, 0.048, 0]}>
+            <boxGeometry args={[0.48, 0.014, 0.54]} />
             <meshStandardMaterial
               color={station.isActiveWork ? '#7dd3fc' : '#38bdf8'}
-              roughness={0.2}
-              metalness={0.1}
+              roughness={0.14}
+              metalness={0.12}
             />
           </mesh>
-          {/* Curved faucet */}
-          <mesh castShadow position={[-0.28, 0.22, 0]}>
-            <cylinderGeometry args={[0.035, 0.04, 0.36, 10]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.18} />
+          {/* Ribbed draining ledge grooves */}
+          {[-0.18, -0.09, 0, 0.09, 0.18].map((z, idx) => (
+            <mesh key={idx} position={[0.26, 0.048, z]}>
+              <boxGeometry args={[0.16, 0.012, 0.024]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.28} />
+            </mesh>
+          ))}
+          {/* Soapy foam bubbles floating in sink */}
+          {[
+            [-0.14, 0.07, -0.1, 0.048],
+            [0.02, 0.07, 0.08, 0.042],
+            [-0.05, 0.07, -0.15, 0.036],
+            [-0.2, 0.07, 0.12, 0.04],
+          ].map(([x, y, z, r], idx) => (
+            <mesh key={idx} position={[x, y, z]}>
+              <sphereGeometry args={[r, 10, 8]} />
+              <meshStandardMaterial color="#f0f9ff" roughness={0.25} />
+            </mesh>
+          ))}
+          {/* Curved chrome gooseneck faucet + red/blue taps */}
+          <mesh castShadow position={[-0.3, 0.21, 0]}>
+            <cylinderGeometry args={[0.036, 0.042, 0.34, 12]} />
+            <meshStandardMaterial color="#f1f5f9" metalness={0.85} roughness={0.16} />
           </mesh>
-          <mesh castShadow position={[-0.17, 0.38, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.24, 10]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.18} />
+          <mesh castShadow position={[-0.22, 0.38, 0]} rotation={[0, 0, 0]}>
+            <torusGeometry args={[0.085, 0.03, 10, 14, Math.PI]} />
+            <meshStandardMaterial color="#f1f5f9" metalness={0.85} roughness={0.16} />
+          </mesh>
+          <mesh position={[-0.3, 0.08, -0.13]}>
+            <cylinderGeometry args={[0.034, 0.034, 0.06, 10]} />
+            <meshStandardMaterial color="#ef4444" roughness={0.35} />
+          </mesh>
+          <mesh position={[-0.3, 0.08, 0.13]}>
+            <cylinderGeometry args={[0.034, 0.034, 0.06, 10]} />
+            <meshStandardMaterial color="#3b82f6" roughness={0.35} />
           </mesh>
         </group>
       )}
 
-      {/* Serving conveyor belt with yellow hazard stripes */}
-      {station.type === 'serving' && (
-        <group position={[0, 0.89, 0]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.92, 0.09, 0.86]} />
-            <meshStandardMaterial color="#272c38" roughness={0.62} />
-          </mesh>
-          {[-0.3, -0.1, 0.1, 0.3].map((x, idx) => (
-            <mesh key={idx} position={[x, 0.05, 0]}>
-              <boxGeometry args={[0.06, 0.015, 0.72]} />
-              <meshStandardMaterial color="#64748b" roughness={0.4} />
-            </mesh>
-          ))}
-          {[-0.41, 0.41].map((z, idx) => (
-            <mesh key={idx} position={[0, 0.06, z]}>
-              <boxGeometry args={[0.92, 0.07, 0.08]} />
-              <meshStandardMaterial color="#facc15" roughness={0.4} />
-            </mesh>
-          ))}
-          {/* Green delivery chevron arrow */}
-          <mesh position={[0.1, 0.058, 0]} rotation={[0, 0, -Math.PI / 2]}>
-            <coneGeometry args={[0.18, 0.28, 3]} />
-            <meshStandardMaterial
-              color="#7ae3c7"
-              emissive="#34d399"
-              emissiveIntensity={0.45}
-            />
-          </mesh>
-        </group>
-      )}
+      {/* Serving conveyor with scrolling belt & hazard guards */}
+      {station.type === 'serving' && <ConveyorDeck />}
 
-      {/* Trash bin chute */}
+      {/* Glossy red-rimmed stainless steel trash chute */}
       {station.type === 'trash' && (
-        <group position={[0, 0.88, 0]}>
-          <mesh position={[0, 0.02, 0]}>
-            <boxGeometry args={[0.68, 0.06, 0.68]} />
-            <meshStandardMaterial color="#ef4444" roughness={0.45} />
-          </mesh>
-          <mesh position={[0, 0.055, 0]}>
+        <group position={[0, 0.89, 0]}>
+          <RoundedBox args={[0.72, 0.07, 0.72]} radius={0.025} smoothness={1} position={[0, 0.02, 0]}>
+            <meshStandardMaterial color="#dc2626" roughness={0.26} metalness={0.1} />
+          </RoundedBox>
+          <mesh position={[0, 0.058, 0]}>
             <boxGeometry args={[0.52, 0.02, 0.52]} />
-            <meshStandardMaterial color="#111827" roughness={0.9} />
+            <meshStandardMaterial color="#111827" roughness={0.92} />
           </mesh>
         </group>
       )}
@@ -318,7 +421,7 @@ export function StationMesh({
       {/* Clean Plate Rack stack */}
       {station.type === 'plate_rack' &&
         Array.from({ length: Math.min(5, station.plateStack) }).map((_, idx) => (
-          <group key={idx} position={[0, 0.88 + idx * 0.06, 0]}>
+          <group key={idx} position={[0, 0.89 + idx * 0.058, 0]}>
             <ItemVisual item={{ kind: 'plate', contents: [] }} />
           </group>
         ))}
@@ -326,14 +429,14 @@ export function StationMesh({
       {/* Dirty Plate Return stack */}
       {station.type === 'plate_return' &&
         Array.from({ length: Math.min(5, station.plateStack) }).map((_, idx) => (
-          <group key={idx} position={[0, 0.88 + idx * 0.06, 0]}>
+          <group key={idx} position={[0, 0.89 + idx * 0.058, 0]}>
             <ItemVisual item={{ kind: 'dirty_plate' }} />
           </group>
         ))}
 
       {/* Active item sitting on counter / board / stove / sink */}
       {station.item && (
-        <group position={[0, station.type === 'stove' ? 0.96 : 0.9, 0]}>
+        <group position={[0, station.type === 'stove' ? 0.99 : 0.92, 0]}>
           <ItemVisual item={station.item} />
         </group>
       )}
@@ -349,7 +452,7 @@ export function StationMesh({
         <ProgressBar3D progress={station.progress} color="#38bdf8" />
       )}
       {station.type === 'stove' && station.fireLevel > 0 && (
-        <ProgressBar3D progress={station.fireLevel} color="#ef4444" y={1.68} />
+        <ProgressBar3D progress={station.fireLevel} color="#ef4444" y={1.72} />
       )}
       {station.type === 'stove' &&
         station.fireLevel === 0 &&
@@ -387,6 +490,7 @@ export function CentralTurntable3D({
   targetedPads: number[];
 }) {
   const rotorRef = useRef<Group>(null);
+  const textures = useMemo(() => getProceduralTextures(), []);
 
   useFrame(() => {
     if (rotorRef.current) {
@@ -396,44 +500,46 @@ export function CentralTurntable3D({
 
   return (
     <group position={[0, 0.44, 0]}>
-      {/* Teal stationary turntable pedestal */}
+      {/* Teal sculpted turntable base with brass trim collar */}
       <mesh receiveShadow castShadow position={[0, -0.1, 0]}>
-        <cylinderGeometry args={[1.08, 1.15, 0.68, 36]} />
-        <meshStandardMaterial color={KITCHEN_PALETTE.tealCabinet} roughness={0.42} />
+        <cylinderGeometry args={[1.09, 1.18, 0.68, 32]} />
+        <meshStandardMaterial
+          color={KITCHEN_PALETTE.tealCabinet}
+          roughness={0.34}
+          metalness={0.08}
+        />
+      </mesh>
+      <mesh position={[0, -0.4, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.18, 0.045, 8, 32]} />
+        <meshStandardMaterial color="#e0b248" metalness={0.75} roughness={0.22} />
+      </mesh>
+      <mesh position={[0, 0.24, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.1, 0.032, 8, 32]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.78} roughness={0.22} />
       </mesh>
 
-      {/* Rotating honey-maple circular wooden turntable */}
+      {/* Rotating hand-painted honey-maple wooden turntable with inlaid mint arrows */}
       <group ref={rotorRef}>
         <mesh receiveShadow castShadow position={[0, 0.34, 0]}>
-          <cylinderGeometry args={[1.06, 1.06, 0.16, 36]} />
-          <meshStandardMaterial color={KITCHEN_PALETTE.honeyMapleDark} roughness={0.55} />
+          <cylinderGeometry args={[1.08, 1.08, 0.16, 32]} />
+          <meshStandardMaterial map={textures.turntableTop} roughness={0.48} />
         </mesh>
-        {/* Polished brass central axle */}
-        <mesh castShadow position={[0, 0.46, 0]}>
-          <cylinderGeometry args={[0.17, 0.2, 0.12, 24]} />
+
+        {/* Sculpted polished brass central axle hub + sunrise medallion */}
+        <mesh castShadow position={[0, 0.45, 0]}>
+          <cylinderGeometry args={[0.175, 0.21, 0.11, 20]} />
+          <meshStandardMaterial color="#e0b248" metalness={0.78} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.51, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.15, 20]} />
           <meshStandardMaterial
-            color={KITCHEN_PALETTE.brassSunrise}
-            metalness={0.72}
-            roughness={0.24}
+            map={textures.brassSunrise}
+            metalness={0.62}
+            roughness={0.26}
           />
         </mesh>
-        {/* Two curved mint direction markers engraved on rim */}
-        {[Math.PI / 4, (5 * Math.PI) / 4].map((angle, i) => (
-          <mesh
-            key={i}
-            position={[Math.cos(angle) * 0.9, 0.43, Math.sin(angle) * 0.9]}
-            rotation={[Math.PI / 2, 0, -angle]}
-          >
-            <coneGeometry args={[0.08, 0.18, 3]} />
-            <meshStandardMaterial
-              color={KITCHEN_PALETTE.mintArrow}
-              emissive={KITCHEN_PALETTE.mintArrow}
-              emissiveIntensity={0.35}
-            />
-          </mesh>
-        ))}
 
-        {/* Four wedge serving pads carrying real 3D items */}
+        {/* Four ceramic serving pads carrying live 3D items */}
         {pads.map((pad) => {
           const px = Math.cos(pad.baseAngle) * TURNTABLE_PAD_RADIUS;
           const pz = Math.sin(pad.baseAngle) * TURNTABLE_PAD_RADIUS;
@@ -441,16 +547,17 @@ export function CentralTurntable3D({
           return (
             <group key={pad.index} position={[px, 0.44, pz]}>
               <mesh receiveShadow castShadow>
-                <cylinderGeometry args={[0.29, 0.31, 0.05, 20]} />
+                <cylinderGeometry args={[0.3, 0.32, 0.048, 20]} />
                 <meshStandardMaterial
-                  color={isTargeted ? '#fffef0' : KITCHEN_PALETTE.ivoryCounter}
+                  color={isTargeted ? '#fffef2' : KITCHEN_PALETTE.ivoryCounter}
                   emissive={isTargeted ? '#fde047' : '#000000'}
-                  emissiveIntensity={isTargeted ? 0.32 : 0}
-                  roughness={0.35}
+                  emissiveIntensity={isTargeted ? 0.35 : 0}
+                  roughness={0.22}
+                  metalness={0.05}
                 />
               </mesh>
               {pad.item && (
-                <group position={[0, 0.03, 0]}>
+                <group position={[0, 0.035, 0]}>
                   <ItemVisual item={pad.item} />
                 </group>
               )}

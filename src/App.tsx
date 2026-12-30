@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import * as THREE from 'three';
 import { arcadeAudio } from './game/audio';
 import { createGameState, extractHudSnapshot } from './game/engine';
 import { loadProgress, saveLevelResult, type SaveProgressMap } from './game/storage';
@@ -144,8 +145,13 @@ export function App() {
             <Canvas
               key="overworld-canvas"
               shadows
-              dpr={[1, 2]}
-              camera={{ position: [-1.5, 11.5, 10.2], fov: 38 }}
+              dpr={[1, 1.5]}
+              gl={{
+                antialias: true,
+                toneMapping: THREE.ACESFilmicToneMapping,
+                toneMappingExposure: 1.04,
+              }}
+              camera={{ position: [-1.1, 13.8, 12.4], fov: 38 }}
             >
               <OverworldScene
                 selectedLevel={selectedLevel}
@@ -161,7 +167,12 @@ export function App() {
             <Canvas
               key={`play-canvas-${sessionNonce}`}
               shadows
-              dpr={[1, 2]}
+              dpr={[1, 1.5]}
+              gl={{
+                antialias: true,
+                toneMapping: THREE.ACESFilmicToneMapping,
+                toneMappingExposure: 1.06,
+              }}
               camera={{ position: [2.1, 13.6, 10.8], fov: 34 }}
             >
               <KitchenGameScene

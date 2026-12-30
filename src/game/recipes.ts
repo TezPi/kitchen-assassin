@@ -142,7 +142,7 @@ export const LEVELS: LevelDefinition[] = [
     maxOrders: 5,
     allowedRecipes: ['plain_burger', 'cheese_burger', 'lettuce_burger'],
     starThresholds: [120, 240, 380],
-    overworldPos: [-4.6, 0.2, 2.2],
+    overworldPos: [-4.5, 0.21, 2.2],
   },
   {
     id: '1-2',
@@ -155,7 +155,7 @@ export const LEVELS: LevelDefinition[] = [
     maxOrders: 5,
     allowedRecipes: ['plain_burger', 'cheese_burger', 'lettuce_burger', 'deluxe_burger'],
     starThresholds: [160, 300, 460],
-    overworldPos: [0.4, 0.28, 0.1],
+    overworldPos: [0.4, 0.28, 0.0],
   },
   {
     id: '1-5',
@@ -168,7 +168,7 @@ export const LEVELS: LevelDefinition[] = [
     maxOrders: 5,
     allowedRecipes: ['cheese_burger', 'lettuce_burger', 'deluxe_burger'],
     starThresholds: [200, 360, 540],
-    overworldPos: [2.8, 1.05, -3.0],
+    overworldPos: [2.8, 1.13, -3.0],
   },
 ];
 

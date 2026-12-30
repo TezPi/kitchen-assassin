@@ -7,11 +7,6 @@ import {
   extractHudSnapshot,
   stepGameState,
 } from '../game/engine';
-import {
-  KITCHEN_PALETTE,
-  TILE_SIZE,
-  createStarterKitchenLayout,
-} from '../game/kitchenGrid';
 import type {
   ChefCharacterId,
   ControlMode,
@@ -26,6 +21,8 @@ import type {
 import { ChefModel } from './ChefModel';
 import { EnvironmentThemes } from './EnvironmentThemes';
 import { CentralTurntable3D, StationMesh } from './KitchenStationModels';
+import { StudioLighting } from './StudioLighting';
+import { getProceduralTextures } from './proceduralTextures';
 
 interface SceneViewSnapshot {
   theme: ThemeId;
@@ -75,12 +72,11 @@ export function KitchenGameScene({
   onHudUpdate,
   onTogglePause,
 }: KitchenGameSceneProps) {
-  const floorTiles = useMemo(() => createStarterKitchenLayout(), []);
+  const textures = useMemo(() => getProceduralTextures(), []);
   const [view, setView] = useState<SceneViewSnapshot>(() =>
     buildSceneView(initialState),
   );
 
-  // Keyboard tracking refs (zero re-render overhead)
   const pressedKeysRef = useRef<Set<string>>(new Set());
   const edgePressesRef = useRef<{
     p1Interact: boolean;
@@ -240,46 +236,25 @@ export function KitchenGameScene({
   return (
     <>
       <EnvironmentThemes theme={view.theme} />
+      <StudioLighting theme={view.theme} />
 
-      <ambientLight intensity={view.theme === 'volcanic' ? 0.65 : 0.85} />
-      <directionalLight
-        castShadow
-        position={[7, 15, 8]}
-        intensity={1.65}
-        color={view.theme === 'balloon' ? '#ffe4bd' : '#fff5e6'}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-8}
-        shadow-camera-right={8}
-        shadow-camera-top={8}
-        shadow-camera-bottom={-8}
-      />
-      <directionalLight position={[-9, 7, -6]} intensity={0.48} color="#99f6e4" />
-
-      {/* 10x10 Honey-Maple Kitchen Floor Island */}
+      {/* 10x10 Handcrafted Honey-Maple Kitchen Floor Island */}
       <group>
-        <mesh receiveShadow position={[0, -0.26, 0]}>
-          <boxGeometry args={[10.16, 0.36, 10.16]} />
-          <meshStandardMaterial color="#8b5a2b" roughness={0.78} />
+        {/* Sturdy beveled walnut + steel trim sub-deck */}
+        <mesh receiveShadow position={[0, -0.27, 0]}>
+          <boxGeometry args={[10.22, 0.36, 10.22]} />
+          <meshStandardMaterial color="#6e4220" roughness={0.72} />
+        </mesh>
+        <mesh position={[0, -0.46, 0]}>
+          <boxGeometry args={[10.3, 0.08, 10.3]} />
+          <meshStandardMaterial color="#475569" metalness={0.62} roughness={0.32} />
         </mesh>
 
-        {floorTiles.map(({ coord, world }) => {
-          const isEven = (coord.col + coord.row) % 2 === 0;
-          return (
-            <mesh
-              key={`${coord.col}-${coord.row}`}
-              receiveShadow
-              position={[world.x, -0.04, world.z]}
-            >
-              <boxGeometry args={[TILE_SIZE * 0.97, 0.08, TILE_SIZE * 0.97]} />
-              <meshStandardMaterial
-                color={
-                  isEven ? KITCHEN_PALETTE.honeyMapleLight : KITCHEN_PALETTE.honeyMapleDark
-                }
-                roughness={0.68}
-              />
-            </mesh>
-          );
-        })}
+        {/* Single baked 1024x1024 wood-grained 10x10 honey-maple floor with contact AO */}
+        <mesh receiveShadow position={[0, -0.04, 0]}>
+          <boxGeometry args={[10, 0.08, 10]} />
+          <meshStandardMaterial map={textures.mapleFloorGrid} roughness={0.54} />
+        </mesh>
 
         {/* Modular perimeter workstations */}
         {view.stations.map((station) => (
@@ -329,8 +304,8 @@ export function KitchenGameScene({
                 emissive={
                   p.kind === 'flame' || p.kind === 'sparkle' ? p.color : '#000000'
                 }
-                emissiveIntensity={p.kind === 'flame' || p.kind === 'sparkle' ? 0.85 : 0}
-                roughness={0.45}
+                emissiveIntensity={p.kind === 'flame' || p.kind === 'sparkle' ? 0.9 : 0}
+                roughness={0.42}
                 transparent
                 opacity={Math.min(1, life * 1.25)}
               />
